@@ -1,8 +1,8 @@
-
 import { useEffect, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
+import HistoricoLinksModal from '../components/admin/HistoricoLinksModal'
 
 interface DashboardCounts {
   formandos: number
@@ -37,6 +37,8 @@ export default function AdminDashboard() {
 
   const [linksCadastro, setLinksCadastro] = useState<LinkCadastro[]>([])
   const [loadingLinks, setLoadingLinks] = useState(true)
+  const [historicoAberto, setHistoricoAberto] = useState(false)
+  const [excluindoLinks, setExcluindoLinks] = useState(false)
 
   useEffect(() => {
     async function loadDashboard() {
@@ -158,6 +160,45 @@ export default function AdminDashboard() {
     }
   }
 
+  async function handleExcluirLinks(ids: string[]): Promise<boolean> {
+    setExcluindoLinks(true)
+
+    try {
+      const { error } = await supabase
+        .from('links_cadastro_formandos')
+        .delete()
+        .in('id', ids)
+
+      if (error) throw error
+
+      await loadLinksCadastro()
+
+      return true
+    } catch (error) {
+      console.error('Erro ao excluir links:', error)
+      setErroLink('Não foi possível excluir os links. Tente novamente.')
+      return false
+    } finally {
+      setExcluindoLinks(false)
+    }
+  }
+
+  const linksDisponiveis = linksCadastro.filter(
+    (link) =>
+      !link.usado_em &&
+      new Date(link.expira_em) > new Date()
+  ).length
+
+  const linksUtilizados = linksCadastro.filter(
+    (link) => Boolean(link.usado_em)
+  ).length
+
+  const linksExpirados = linksCadastro.filter(
+    (link) =>
+      !link.usado_em &&
+      new Date(link.expira_em) <= new Date()
+  ).length
+
   const cards = [
     { label: 'Formandos', value: counts.formandos },
     { label: 'Eventos', value: counts.eventos },
@@ -177,68 +218,53 @@ export default function AdminDashboard() {
             Formatura
           </h1>
         </div>
+        <div className="flex-col flex-1 justify-center gap-4">
+          <nav className="space-y-4 text-sm">
+            <p className="text-[#c5a46d]">Visão geral</p>
+            <Link
+              to="/admin/formandos"
+              className="text-gray-400 hover:text-[#c5a46d] transition"
+            >
+              Formandos
+            </Link>
+            <p className="text-gray-400">Eventos</p>
+            <p className="text-gray-400">Convidados</p>
+            <p className="text-gray-400">Convites</p>
+            <p className="text-gray-400">Confirmações</p>
+            <p className="text-gray-400">Lista de presentes</p>
+          </nav>
 
-        <nav className="space-y-4 text-sm">
-          <p className="text-[#c5a46d]">Visão geral</p>
-          <Link
-            to="/admin/formandos"
-            className="text-gray-400 hover:text-[#c5a46d] transition"
-          >
-            Formandos
-          </Link>
-          <p className="text-gray-400">Eventos</p>
-          <p className="text-gray-400">Convidados</p>
-          <p className="text-gray-400">Convites</p>
-          <p className="text-gray-400">Confirmações</p>
-          <p className="text-gray-400">Lista de presentes</p>
-        </nav>
-
-        <div className="mt-auto">
-          <button
-            onClick={handleLogout}
-            className="text-gray-400 hover:text-[#c5a46d] text-sm"
-          >
-            Sair da administração
-          </button>
+          <div className="">
+            <button
+              onClick={handleLogout}
+              className="text-gray-400 hover:text-[#c5a46d] text-sm"
+            >
+              Sair da administração
+            </button>
+          </div>
         </div>
       </aside>
 
-      <main className="flex-1 p-6 md:p-10">
+      <main className="flex-1 min-w-0 p-3 sm:p-6 md:p-10">
 
-        <header className="flex flex-wrap justify-between items-center gap-4 mb-12">
-          <div>
-            <p className="text-[#c5a46d] text-xs uppercase tracking-widest">
-              Painel administrativo
-            </p>
-            <h2 className="text-3xl font-serif mt-2">
-              Visão geral
-            </h2>
-          </div>
 
-          <button
-            onClick={handleLogout}
-            className="md:hidden text-sm text-[#c5a46d]"
-          >
-            Sair
-          </button>
-        </header>
 
         {error && (
           <p className="text-red-400 mb-6">{error}</p>
         )}
 
-        <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+        <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-5">
 
           {cards.map((card) => (
             <div
               key={card.label}
-              className="bg-[#1b1b1b] border border-[#c5a46d]/20 p-6 rounded-sm"
+              className="bg-[#1b1b1b] border border-[#c5a46d]/20 p-3 sm:p-6 rounded-sm"
             >
-              <p className="text-gray-400 text-sm">
+              <p className="text-gray-400 text-xs sm:text-sm">
                 {card.label}
               </p>
 
-              <p className="text-[#c5a46d] text-4xl font-serif mt-4">
+              <p className="text-[#c5a46d] text-2xl sm:text-4xl font-serif mt-1 sm:mt-4">
                 {loading ? '...' : card.value}
               </p>
             </div>
@@ -246,98 +272,52 @@ export default function AdminDashboard() {
 
         </section>
 
-        <section className="mt-10 border border-[#c5a46d]/20 bg-[#181818] p-6">
-          <h3 className="text-xl font-serif mb-6">
-            Histórico de links de cadastro
-          </h3>
+        <section className="mt-5 sm:mt-10 border border-[#c5a46d]/20 bg-[#181818] p-3 sm:p-6">
 
-          {loadingLinks ? (
-            <p className="text-gray-400 text-sm">
-              Carregando histórico...
-            </p>
-          ) : linksCadastro.length === 0 ? (
-            <p className="text-gray-400 text-sm">
-              Nenhum link foi gerado ainda.
-            </p>
-          ) : (
-            <div className="space-y-4">
-              {linksCadastro.map((link) => {
-                const expirado = new Date(link.expira_em) <= new Date()
+          <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mb-4 sm:mb-6">
 
-                const status = link.usado_em
-                  ? 'Utilizado'
-                  : expirado
-                    ? 'Expirado'
-                    : 'Disponível'
+            <h3 className="text-lg sm:text-xl font-serif">
+              Histórico de links de cadastro
+            </h3>
 
-                const statusColor = link.usado_em
-                  ? 'text-blue-400'
-                  : expirado
-                    ? 'text-red-400'
-                    : 'text-green-400'
+            <div className="grid grid-cols-2 sm:flex items-center gap-2">
 
-                return (
-                  <div
-                    key={link.id}
-                    className="border-b border-[#c5a46d]/10 pb-4 last:border-0"
-                  >
-                    <div className="flex flex-wrap justify-between gap-3">
-                      <div>
-                        <p className="text-gray-300 text-sm">
-                          Gerado em: {new Date(link.created_at).toLocaleString('pt-BR')}
-                        </p>
+              <button
+                onClick={handleGerarLink}
+                disabled={gerandoLink}
+                className="bg-[#c5a46d] text-[#111111] px-6 py-3 col-span-2 text-sm font-medium hover:bg-[#d6b982] transition disabled:opacity-50"
+              >
+                {gerandoLink ? 'Gerando link...' : 'Gerar link de cadastro'}
+              </button>
 
-                        <p className="text-gray-400 text-sm mt-1">
-                          Expira em: {new Date(link.expira_em).toLocaleString('pt-BR')}
-                        </p>
+              <button
+                onClick={loadLinksCadastro}
+                disabled={loadingLinks}
+                className="border border-[#c5a46d] text-[#c5a46d] px-5 py-2 text-sm hover:bg-[#c5a46d]/10 transition disabled:opacity-50"
+              >
+                {loadingLinks ? 'Atualizando...' : 'Atualizar histórico'}
+              </button>
 
-                        {link.usado_em && (
-                          <p className="text-gray-400 text-sm mt-1">
-                            Utilizado em: {new Date(link.usado_em).toLocaleString('pt-BR')}
-                          </p>
-                        )}
-                      </div>
+              <button
+                onClick={() => setHistoricoAberto(true)}
+                className="border border-[#c5a46d]/40 text-[#c5a46d] px-5 py-2 text-sm hover:bg-[#c5a46d]/10 transition"
+              >
+                Ver histórico
+              </button>
 
-                      <span className={`text-sm font-medium ${statusColor}`}>
-                        {status}
-                      </span>
-                    </div>
-                  </div>
-                )
-              })}
             </div>
-          )}
-        </section>
-
-        <section className="mt-10 border border-[#c5a46d]/20 bg-[#181818] p-6">
-          <h3 className="text-xl font-serif mb-3">
-            Cadastro individual de formandos
-          </h3>
-
-          <p className="text-gray-400 text-sm leading-7 mb-6">
-            Gere um link exclusivo para que um formando preencha
-            seus próprios dados e envie sua fotografia.
-            O link expira em 7 dias e só pode ser utilizado uma vez.
-          </p>
-
-          <button
-            onClick={handleGerarLink}
-            disabled={gerandoLink}
-            className="bg-[#c5a46d] text-[#111111] px-6 py-3 text-sm font-medium hover:bg-[#d6b982] transition disabled:opacity-50"
-          >
-            {gerandoLink ? 'Gerando link...' : 'Gerar link de cadastro'}
-          </button>
+          </div>
 
           {erroLink && (
-            <p className="text-red-400 text-sm mt-4">
+            <p className="text-red-400 text-sm mb-4">
               {erroLink}
             </p>
           )}
 
           {linkGerado && (
-            <div className="mt-6 border border-[#c5a46d]/30 p-5">
-              <p className="text-[#c5a46d] text-sm mb-3">
-                Link gerado com sucesso
+            <div className="w-full min-w-0 mb-4 border border-[#c5a46d]/30 p-3 sm:p-5">
+              <p className=" text-[#c5a46d] text-sm mb-3">
+                O link é válido por 7 dias
               </p>
 
               <p className="text-gray-300 text-sm break-all mb-5">
@@ -352,18 +332,46 @@ export default function AdminDashboard() {
               </button>
             </div>
           )}
-        </section>
 
-        <section className="mt-10 border border-[#c5a46d]/20 bg-[#181818] p-6">
-          <h3 className="text-xl font-serif mb-3">
-            Bem-vindo à administração
-          </h3>
+          <HistoricoLinksModal
+            aberto={historicoAberto}
+            onFechar={() => setHistoricoAberto(false)}
+            links={linksCadastro}
+            carregando={loadingLinks}
+            onExcluir={handleExcluirLinks}
+            excluindo={excluindoLinks}
+          />
 
-          <p className="text-gray-400 text-sm leading-7">
-            Aqui você poderá administrar os formandos, organizar
-            os eventos, controlar os convidados, acompanhar os
-            convites e gerenciar as contribuições da formatura.
-          </p>
+          <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-4 sm:mb-8">
+
+            <div className="bg-[#1b1b1b] border border-green-500/20 p-5">
+              <p className="text-gray-400 text-xs sm:text-sm">
+                Links disponíveis
+              </p>
+              <p className="text-green-400 text-3xl font-serif mt-3">
+                {linksDisponiveis}
+              </p>
+            </div>
+
+            <div className="bg-[#1b1b1b] border border-blue-500/20 p-5">
+              <p className="text-gray-400 text-xs sm:text-sm">
+                Links utilizados
+              </p>
+              <p className="text-blue-400 text-3xl font-serif mt-3">
+                {linksUtilizados}
+              </p>
+            </div>
+
+            <div className="bg-[#1b1b1b] border border-red-500/20 p-5">
+              <p className="text-gray-400 text-xs sm:text-sm">
+                Links expirados
+              </p>
+              <p className="text-red-400 text-3xl font-serif mt-3">
+                {linksExpirados}
+              </p>
+            </div>
+
+          </div>
         </section>
 
       </main>
