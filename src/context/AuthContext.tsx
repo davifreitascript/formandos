@@ -15,6 +15,9 @@ interface AuthContextType {
   loading: boolean
   isAdmin: boolean
   adminLoading: boolean
+  isFormando: boolean
+  formandoId: string | null
+  formandoLoading: boolean
   signIn: (email: string, password: string) => Promise<void>
   signOut: () => Promise<void>
 }
@@ -24,8 +27,13 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(true)
+
   const [isAdmin, setIsAdmin] = useState(false)
   const [adminLoading, setAdminLoading] = useState(true)
+
+  const [isFormando, setIsFormando] = useState(false)
+  const [formandoId, setFormandoId] = useState<string | null>(null)
+  const [formandoLoading, setFormandoLoading] = useState(true)
 
   useEffect(() => {
     let mounted = true
@@ -58,38 +66,81 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-useEffect(() => {
-  let active = true
+  useEffect(() => {
+    let active = true
 
-  async function checkAdmin() {
-    if (!session) {
-      setIsAdmin(false)
+    async function checkAdmin() {
+      if (!session) {
+        setIsAdmin(false)
+        setAdminLoading(false)
+        return
+      }
+
+      setAdminLoading(true)
+
+      const { data, error } = await supabase.rpc('is_admin')
+
+      if (!active) return
+
+      if (error) {
+        console.error('Erro ao verificar administrador:', error.message)
+        setIsAdmin(false)
+      } else {
+        setIsAdmin(data === true)
+      }
+
       setAdminLoading(false)
-      return
     }
 
-    setAdminLoading(true)
+    checkAdmin()
 
-    const { data, error } = await supabase.rpc('is_admin')
+    return () => {
+      active = false
+    }
+  }, [session])
 
-    if (!active) return
+  useEffect(() => {
+    let active = true
 
-    if (error) {
-      console.error('Erro ao verificar administrador:', error.message)
-      setIsAdmin(false)
-    } else {
-      setIsAdmin(data === true)
+    async function checkFormando() {
+      if (!session) {
+        setIsFormando(false)
+        setFormandoId(null)
+        setFormandoLoading(false)
+        return
+      }
+
+      setFormandoLoading(true)
+
+      const { data, error } = await supabase
+        .from('formandos')
+        .select('id')
+        .eq('auth_user_id', session.user.id)
+        .maybeSingle()
+
+      if (!active) return
+
+      if (error) {
+        console.error('Erro ao verificar formando:', error.message)
+        setIsFormando(false)
+        setFormandoId(null)
+      } else if (data) {
+        setIsFormando(true)
+        setFormandoId(data.id)
+      } else {
+        setIsFormando(false)
+        setFormandoId(null)
+      }
+
+      setFormandoLoading(false)
     }
 
-    setAdminLoading(false)
-  }
+    checkFormando()
 
-  checkAdmin()
-
-  return () => {
-    active = false
-  }
-}, [session])
+    return () => {
+      active = false
+    }
+  }, [session])
 
   async function signIn(email: string, password: string) {
     const { error } = await supabase.auth.signInWithPassword({
@@ -112,7 +163,17 @@ useEffect(() => {
 
   return (
     <AuthContext.Provider
-      value={{ session, loading, isAdmin, adminLoading, signIn, signOut }}
+      value={{
+        session,
+        loading,
+        isAdmin,
+        adminLoading,
+        isFormando,
+        formandoId,
+        formandoLoading,
+        signIn,
+        signOut,
+      }}
     >
       {children}
     </AuthContext.Provider>

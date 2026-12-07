@@ -11,8 +11,13 @@ import Presentes from './pages/Presentes'
 import CadastroFormando from './pages/CadastroFormando'
 import AdminLogin from './pages/AdminLogin'
 import DefinirSenha from './pages/DefinirSenha'
+import FormandoLogin from './pages/FormandoLogin'
+import FormandoDashboard from './pages/FormandoDashboard'
+import FormandoPresentes from './pages/FormandoPresentes'
 
 import ProtectedRoute from './components/ProtectedRoute'
+import FormandoRoute from './components/FormandoRoute'
+
 import AdminDashboard from './pages/AdminDashboard'
 import AdminFormandos from './pages/AdminFormandos'
 
@@ -30,7 +35,7 @@ function App() {
         <Route path="/cadastro-formando/:token" element={<CadastroFormando />} />
       </Route>
 
-      {/* Definição de senha do formando */}
+      {/* Definição de senha */}
       <Route
         path="/definir-senha"
         element={<DefinirSenha />}
@@ -53,6 +58,24 @@ function App() {
           element={<AdminFormandos />}
         />
       </Route>
+
+      {/* Login dos formandos */}
+      <Route
+        path="/formando/login"
+        element={<FormandoLogin />}
+      />
+
+      {/* Área individual protegida */}
+<Route element={<FormandoRoute />}>
+  <Route
+    path="/formando/painel"
+    element={<FormandoDashboard />}
+  />
+  <Route
+    path="/formando/presentes"
+    element={<FormandoPresentes />}
+  />
+</Route>
 
     </Routes>
   )
