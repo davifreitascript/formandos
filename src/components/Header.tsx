@@ -1,10 +1,8 @@
-
 import { Link, NavLink } from 'react-router-dom'
 
 const links = [
   { label: 'Início', to: '/' },
-  { label: 'A turma', to: '/turma' },
-  { label: 'Eventos', to: '/eventos' },
+  { label: 'Turma', to: '/turma' },
   { label: 'Formandos', to: '/formandos' },
   { label: 'Galeria', to: '/galeria' },
   { label: 'Presentes', to: '/presentes' },
@@ -39,13 +37,6 @@ function Header() {
             </NavLink>
           ))}
         </div>
-
-        <Link
-          to="/meu-convite"
-          className="border border-[#c6a66a] px-4 py-3 text-[10px] uppercase tracking-[0.14em] text-white transition hover:bg-[#c6a66a] hover:text-[#171614] sm:px-5"
-        >
-          Meu convite
-        </Link>
       </nav>
     </header>
   )

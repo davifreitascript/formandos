@@ -1,0 +1,183 @@
+
+import { useEffect, useState, type FormEvent } from 'react'
+import { supabase } from '../lib/supabase'
+
+function DefinirSenha() {
+  const [verificando, setVerificando] = useState(true)
+  const [sessaoValida, setSessaoValida] = useState(false)
+  const [senha, setSenha] = useState('')
+  const [confirmarSenha, setConfirmarSenha] = useState('')
+  const [aviso, setAviso] = useState('')
+  const [salvando, setSalvando] = useState(false)
+  const [concluido, setConcluido] = useState(false)
+
+  useEffect(() => {
+    async function verificarSessao() {
+      const { data, error } = await supabase.auth.getSession()
+
+      if (error) {
+        setAviso('Não foi possível validar seu convite.')
+        setSessaoValida(false)
+      } else {
+        setSessaoValida(!!data.session)
+      }
+
+      setVerificando(false)
+    }
+
+    verificarSessao()
+  }, [])
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setAviso('')
+
+    if (senha.length < 8) {
+      setAviso('Sua senha deve ter pelo menos 8 caracteres.')
+      return
+    }
+
+    if (senha !== confirmarSenha) {
+      setAviso('As senhas não coincidem.')
+      return
+    }
+
+    setSalvando(true)
+
+    try {
+      const { error } = await supabase.auth.updateUser({
+        password: senha,
+      })
+
+      if (error) throw error
+
+      setConcluido(true)
+    } catch (error) {
+      console.error('Erro ao definir senha:', error)
+
+      setAviso(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível salvar sua senha.',
+      )
+    } finally {
+      setSalvando(false)
+    }
+  }
+
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-[#f5f1e9] px-6 py-16">
+      <div className="w-full max-w-md border border-[#e2dbcf] bg-white p-8 shadow-sm sm:p-10">
+        <div className="mb-8 text-center">
+          <p className="text-xs uppercase tracking-[0.3em] text-[#a1844f]">
+            Acesso à plataforma
+          </p>
+
+          <h1 className="mt-5 font-serif text-3xl text-[#201d19]">
+            Defina sua senha
+          </h1>
+
+          <p className="mt-4 text-sm leading-7 text-[#686157]">
+            Crie uma senha para acessar sua área pessoal e gerenciar sua lista
+            de presentes.
+          </p>
+        </div>
+
+        {verificando ? (
+          <p className="text-center text-sm text-[#686157]">
+            Verificando seu convite...
+          </p>
+        ) : concluido ? (
+          <div className="text-center">
+            <h2 className="font-serif text-2xl text-[#201d19]">
+              Senha cadastrada!
+            </h2>
+
+            <p className="mt-4 text-sm leading-7 text-[#686157]">
+              Sua senha foi definida com sucesso. Você já pode acessar sua
+              conta quando a área de login dos formandos estiver disponível.
+            </p>
+          </div>
+        ) : !sessaoValida ? (
+          <div className="text-center">
+            <h2 className="font-serif text-2xl text-[#201d19]">
+              Convite indisponível
+            </h2>
+
+            <p className="mt-4 text-sm leading-7 text-[#686157]">
+              Este convite é inválido, expirou ou já foi utilizado. Solicite
+              um novo convite à administração.
+            </p>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-6">
+            <div>
+              <label
+                htmlFor="senha"
+                className="mb-2 block text-xs uppercase tracking-[0.15em] text-[#686157]"
+              >
+                Nova senha
+              </label>
+
+              <input
+                id="senha"
+                type="password"
+                required
+                minLength={8}
+                autoComplete="new-password"
+                value={senha}
+                onChange={(event) => setSenha(event.target.value)}
+                placeholder="Crie uma senha"
+                className="w-full border border-[#d8d0c2] bg-[#fdfcf9] px-5 py-4 text-sm outline-none transition focus:border-[#a1844f]"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="confirmarSenha"
+                className="mb-2 block text-xs uppercase tracking-[0.15em] text-[#686157]"
+              >
+                Confirmar senha
+              </label>
+
+              <input
+                id="confirmarSenha"
+                type="password"
+                required
+                minLength={8}
+                autoComplete="new-password"
+                value={confirmarSenha}
+                onChange={(event) => setConfirmarSenha(event.target.value)}
+                placeholder="Digite a senha novamente"
+                className="w-full border border-[#d8d0c2] bg-[#fdfcf9] px-5 py-4 text-sm outline-none transition focus:border-[#a1844f]"
+              />
+            </div>
+
+            {aviso && (
+              <div
+                role="alert"
+                className="border border-[#c6a66a]/50 bg-[#f5f1e9] p-4 text-sm leading-6 text-[#686157]"
+              >
+                {aviso}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={salvando}
+              className="w-full bg-[#201e1a] px-8 py-5 text-xs uppercase tracking-[0.18em] text-white transition hover:bg-[#a1844f] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {salvando ? 'Salvando senha...' : 'Cadastrar minha senha'}
+            </button>
+          </form>
+        )}
+
+        <p className="mt-8 text-center font-serif text-lg tracking-[0.12em] text-[#a1844f]">
+          FORMATURA.
+        </p>
+      </div>
+    </main>
+  )
+}
+
+export default DefinirSenha

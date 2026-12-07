@@ -1,26 +1,7 @@
 
-function App() {
-  const eventos = [
-    {
-      numero: "01",
-      nome: "Colação de grau",
-      descricao: "O momento em que todo esforço se transforma em conquista.",
-      data: "Uma noite inesquecível",
-    },
-    {
-      numero: "02",
-      nome: "Baile de formatura",
-      descricao: "Uma celebração especial para marcar o início de uma nova etapa.",
-      data: "Uma noite de celebração",
-    },
-    {
-      numero: "03",
-      nome: "Jantar de formatura",
-      descricao: "Um encontro para compartilhar essa conquista com pessoas especiais.",
-      data: "Uma ocasião especial",
-    },
-  ];
+import { Link } from 'react-router-dom'
 
+function Home() {
   return (
     <main className="min-h-screen bg-[#f5f1e9] text-[#201d19]">
 
@@ -53,12 +34,13 @@ function App() {
             </p>
 
             <div className="mt-10 flex flex-wrap gap-4">
-              <a
-                href="#eventos"
+              <Link
+                to="/presentes"
                 className="bg-[#c6a66a] px-8 py-4 text-xs uppercase tracking-[0.16em] text-[#171614] transition hover:bg-[#ddc18a]"
               >
-                Conheça os eventos
-              </a>
+                Lista de presentes
+              </Link>
+
               <a
                 href="#turma"
                 className="border border-white/30 px-8 py-4 text-xs uppercase tracking-[0.16em] text-white transition hover:border-[#c6a66a] hover:text-[#c6a66a]"
@@ -82,6 +64,7 @@ function App() {
             <p className="mb-5 text-xs uppercase tracking-[0.3em] text-[#a1844f]">
               Nossa trajetória
             </p>
+
             <h2 className="font-serif text-4xl leading-tight sm:text-5xl lg:text-6xl">
               Mais que uma formatura,
               <span className="italic text-[#a1844f]"> uma história.</span>
@@ -95,47 +78,6 @@ function App() {
               tudo o que construímos e compartilhar essa conquista com quem
               fez parte da nossa caminhada.
             </p>
-          </div>
-        </div>
-      </section>
-
-      {/* Eventos */}
-      <section id="eventos" className="bg-[#201e1a] px-6 py-28 text-[#f5f1e9] lg:px-10 lg:py-36">
-        <div className="mx-auto max-w-7xl">
-          <div className="mb-16 text-center">
-            <p className="mb-5 text-xs uppercase tracking-[0.3em] text-[#c6a66a]">
-              Reserve este momento
-            </p>
-            <h2 className="font-serif text-4xl sm:text-5xl lg:text-6xl">
-              Nossas celebrações
-            </h2>
-            <p className="mx-auto mt-5 max-w-xl text-sm leading-7 text-white/50">
-              Três momentos especiais para celebrar uma conquista que ficará para sempre.
-            </p>
-          </div>
-
-          <div className="grid gap-6 md:grid-cols-3">
-            {eventos.map((evento) => (
-              <article
-                key={evento.numero}
-                className="group border border-white/10 p-8 transition duration-300 hover:border-[#c6a66a]/70 hover:bg-white/[0.03] lg:p-10"
-              >
-                <span className="font-serif text-5xl text-[#c6a66a]/60">
-                  {evento.numero}
-                </span>
-
-                <div className="mb-8 mt-12 h-px w-12 bg-[#c6a66a]" />
-
-                <h3 className="font-serif text-2xl">{evento.nome}</h3>
-                <p className="mt-4 min-h-20 text-sm leading-7 text-white/50">
-                  {evento.descricao}
-                </p>
-
-                <p className="mt-7 text-[10px] uppercase tracking-[0.18em] text-[#c6a66a]">
-                  {evento.data}
-                </p>
-              </article>
-            ))}
           </div>
         </div>
       </section>
@@ -157,35 +99,16 @@ function App() {
             livremente o valor da sua contribuição.
           </p>
 
-          <a
-            href="#"
+          <Link
+            to="/presentes"
             className="mt-9 inline-block border border-[#a1844f] px-9 py-4 text-xs uppercase tracking-[0.16em] transition hover:bg-[#a1844f] hover:text-white"
           >
             Conheça nossa lista de presentes
-          </a>
+          </Link>
         </div>
       </section>
-
-      {/* Convite */}
-      <section id="convite" className="bg-[#c6a66a] px-6 py-20 text-center text-[#201d19]">
-        <p className="mb-4 text-xs uppercase tracking-[0.3em]">
-          Um momento reservado para você
-        </p>
-        <h2 className="font-serif text-4xl sm:text-5xl">
-          Seu convite começa aqui.
-        </h2>
-        <p className="mx-auto mt-5 max-w-xl text-sm leading-7 text-[#201d19]/70">
-          Acesse seu convite individual para consultar os detalhes da celebração.
-        </p>
-        <a
-          href="#"
-          className="mt-8 inline-block border border-[#201d19] px-9 py-4 text-xs uppercase tracking-[0.16em] transition hover:bg-[#201d19] hover:text-white"
-        >
-          Acessar meu convite
-        </a>
-      </section>
     </main>
-  );
+  )
 }
 
-export default App;
+export default Home

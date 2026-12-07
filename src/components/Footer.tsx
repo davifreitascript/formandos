@@ -15,12 +15,9 @@ function Footer() {
         Uma conquista. Muitas histórias.
       </p>
 
-      <div className="mt-7 flex flex-wrap justify-center gap-x-6 gap-y-3 text-xs">
+      <div className="mt-7 flex flex-wrap justify-center gap-x-4 gap-y-3 text-xs">
         <Link to="/turma" className="transition hover:text-[#c6a66a]">
-          A turma
-        </Link>
-        <Link to="/eventos" className="transition hover:text-[#c6a66a]">
-          Eventos
+          Turma
         </Link>
         <Link to="/galeria" className="transition hover:text-[#c6a66a]">
           Galeria

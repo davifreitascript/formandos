@@ -8,6 +8,7 @@ function CadastroFormando() {
 
   const [nome, setNome] = useState('')
   const [curso, setCurso] = useState('')
+  const [email, setEmail] = useState('')
   const [mensagem, setMensagem] = useState('')
   const [foto, setFoto] = useState<File | null>(null)
   const [fotoPreview, setFotoPreview] = useState('')
@@ -70,11 +71,13 @@ function CadastroFormando() {
 
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(arquivo.type)) {
       setAviso('Utilize uma imagem JPG, PNG ou WebP.')
+      event.target.value = ''
       return
     }
 
     if (arquivo.size > 5 * 1024 * 1024) {
       setAviso('A imagem deve ter no máximo 5 MB.')
+      event.target.value = ''
       return
     }
 
@@ -93,6 +96,11 @@ function CadastroFormando() {
       return
     }
 
+    if (!email.trim()) {
+      setAviso('Informe seu endereço de e-mail.')
+      return
+    }
+
     if (!foto) {
       setAviso('Envie uma fotografia para continuar.')
       return
@@ -107,6 +115,7 @@ function CadastroFormando() {
       formData.append('token', token)
       formData.append('nome', nome.trim())
       formData.append('curso', curso.trim())
+      formData.append('email', email.trim().toLowerCase())
       formData.append('mensagem', mensagem.trim())
       formData.append('foto', foto)
 
@@ -169,9 +178,15 @@ function CadastroFormando() {
             <h2 className="font-serif text-3xl text-[#201d19]">
               Cadastro recebido!
             </h2>
+
             <p className="mt-5 text-sm leading-7 text-[#686157]">
-              Seus dados foram enviados com sucesso. Aguarde a confirmação
-              da administração da formatura.
+              Seus dados foram enviados com sucesso. Enviaremos um convite
+              para o endereço de e-mail informado, onde você poderá definir
+              sua senha de acesso à plataforma.
+            </p>
+
+            <p className="mt-4 text-sm leading-7 text-[#686157]">
+              Caso não encontre o convite, verifique também sua caixa de spam.
             </p>
           </div>
         ) : !linkValido ? (
@@ -179,6 +194,7 @@ function CadastroFormando() {
             <h2 className="font-serif text-2xl text-[#201d19]">
               Link indisponível
             </h2>
+
             <p className="mt-4 text-sm leading-7 text-[#686157]">
               {aviso || 'Este link não pode ser utilizado.'}
             </p>
@@ -192,6 +208,7 @@ function CadastroFormando() {
               <h2 className="font-serif text-2xl text-[#201d19]">
                 Dados pessoais
               </h2>
+
               <p className="mt-2 text-xs text-[#8b8377]">
                 Preencha as informações solicitadas.
               </p>
@@ -199,9 +216,13 @@ function CadastroFormando() {
 
             <div className="space-y-7">
               <div>
-                <label htmlFor="nome" className="mb-2 block text-xs uppercase tracking-[0.15em] text-[#686157]">
+                <label
+                  htmlFor="nome"
+                  className="mb-2 block text-xs uppercase tracking-[0.15em] text-[#686157]"
+                >
                   Nome completo
                 </label>
+
                 <input
                   id="nome"
                   type="text"
@@ -216,9 +237,13 @@ function CadastroFormando() {
               </div>
 
               <div>
-                <label htmlFor="curso" className="mb-2 block text-xs uppercase tracking-[0.15em] text-[#686157]">
+                <label
+                  htmlFor="curso"
+                  className="mb-2 block text-xs uppercase tracking-[0.15em] text-[#686157]"
+                >
                   Curso
                 </label>
+
                 <input
                   id="curso"
                   type="text"
@@ -233,9 +258,39 @@ function CadastroFormando() {
               </div>
 
               <div>
-                <label htmlFor="mensagem" className="mb-2 block text-xs uppercase tracking-[0.15em] text-[#686157]">
+                <label
+                  htmlFor="email"
+                  className="mb-2 block text-xs uppercase tracking-[0.15em] text-[#686157]"
+                >
+                  E-mail de acesso
+                </label>
+
+                <input
+                  id="email"
+                  type="email"
+                  required
+                  maxLength={254}
+                  autoComplete="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  placeholder="Digite seu melhor endereço de e-mail"
+                  className="w-full border border-[#d8d0c2] bg-[#fdfcf9] px-5 py-4 text-sm outline-none transition focus:border-[#a1844f]"
+                />
+
+                <p className="mt-2 text-xs leading-6 text-[#8b8377]">
+                  Você receberá neste endereço o convite para criar sua senha
+                  e acessar sua conta.
+                </p>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="mensagem"
+                  className="mb-2 block text-xs uppercase tracking-[0.15em] text-[#686157]"
+                >
                   Sua mensagem
                 </label>
+
                 <textarea
                   id="mensagem"
                   rows={5}
@@ -245,13 +300,17 @@ function CadastroFormando() {
                   placeholder="Compartilhe uma mensagem sobre sua trajetória..."
                   className="w-full resize-y border border-[#d8d0c2] bg-[#fdfcf9] px-5 py-4 text-sm outline-none transition focus:border-[#a1844f]"
                 />
+
                 <p className="mt-2 text-right text-xs text-[#a49c90]">
                   {mensagem.length}/500 caracteres
                 </p>
               </div>
 
               <div>
-                <label htmlFor="foto" className="mb-3 block text-xs uppercase tracking-[0.15em] text-[#686157]">
+                <label
+                  htmlFor="foto"
+                  className="mb-3 block text-xs uppercase tracking-[0.15em] text-[#686157]"
+                >
                   Sua fotografia
                 </label>
 
@@ -296,7 +355,10 @@ function CadastroFormando() {
               </div>
 
               {aviso && (
-                <div role="alert" className="border border-[#c6a66a]/50 bg-[#f5f1e9] p-4 text-sm leading-6 text-[#686157]">
+                <div
+                  role="alert"
+                  className="border border-[#c6a66a]/50 bg-[#f5f1e9] p-4 text-sm leading-6 text-[#686157]"
+                >
                   {aviso}
                 </div>
               )}

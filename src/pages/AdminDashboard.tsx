@@ -6,9 +6,6 @@ import HistoricoLinksModal from '../components/admin/HistoricoLinksModal'
 
 interface DashboardCounts {
   formandos: number
-  eventos: number
-  convidados: number
-  convites: number
 }
 
 interface LinkCadastro {
@@ -24,9 +21,6 @@ export default function AdminDashboard() {
 
   const [counts, setCounts] = useState<DashboardCounts>({
     formandos: 0,
-    eventos: 0,
-    convidados: 0,
-    convites: 0,
   })
 
   const [loading, setLoading] = useState(true)
@@ -45,39 +39,21 @@ export default function AdminDashboard() {
       setLoading(true)
       setError('')
 
-      const [formandos, eventos, convidados, convites] =
-        await Promise.all([
-          supabase.from('formandos').select('*', {
-            count: 'exact',
-            head: true,
-          }),
-          supabase.from('eventos').select('*', {
-            count: 'exact',
-            head: true,
-          }),
-          supabase.from('convidados').select('*', {
-            count: 'exact',
-            head: true,
-          }),
-          supabase.from('convites').select('*', {
-            count: 'exact',
-            head: true,
-          }),
-        ])
+      const { count, error } = await supabase
+        .from('formandos')
+        .select('*', {
+          count: 'exact',
+          head: true,
+        })
 
-      const results = [formandos, eventos, convidados, convites]
-
-      if (results.some((result) => result.error)) {
+      if (error) {
         setError('Não foi possível carregar os indicadores.')
         setLoading(false)
         return
       }
 
       setCounts({
-        formandos: formandos.count ?? 0,
-        eventos: eventos.count ?? 0,
-        convidados: convidados.count ?? 0,
-        convites: convites.count ?? 0,
+        formandos: count ?? 0,
       })
 
       setLoading(false)
@@ -201,9 +177,6 @@ export default function AdminDashboard() {
 
   const cards = [
     { label: 'Formandos', value: counts.formandos },
-    { label: 'Eventos', value: counts.eventos },
-    { label: 'Convidados', value: counts.convidados },
-    { label: 'Convites emitidos', value: counts.convites },
   ]
 
   return (
@@ -227,10 +200,6 @@ export default function AdminDashboard() {
             >
               Formandos
             </Link>
-            <p className="text-gray-400">Eventos</p>
-            <p className="text-gray-400">Convidados</p>
-            <p className="text-gray-400">Convites</p>
-            <p className="text-gray-400">Confirmações</p>
             <p className="text-gray-400">Lista de presentes</p>
           </nav>
 
