@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import HistoricoLinksModal from '../components/admin/HistoricoLinksModal'
+import PagamentoPix from '../components/PagamentoPix'
 
 interface DashboardCounts {
   formandos: number
@@ -13,6 +14,15 @@ interface LinkCadastro {
   created_at: string
   expira_em: string
   usado_em: string | null
+}
+
+interface PixTeste {
+  order_id: string
+  pagamento_id: string
+  valor: string
+  status: string
+  qr_code: string
+  qr_code_base64: string | null
 }
 
 export default function AdminDashboard() {
@@ -33,6 +43,9 @@ export default function AdminDashboard() {
   const [loadingLinks, setLoadingLinks] = useState(true)
   const [historicoAberto, setHistoricoAberto] = useState(false)
   const [excluindoLinks, setExcluindoLinks] = useState(false)
+  const [gerandoPix, setGerandoPix] = useState(false)
+const [pixTeste, setPixTeste] = useState<PixTeste | null>(null)
+const [erroPix, setErroPix] = useState('')
 
   useEffect(() => {
     async function loadDashboard() {
@@ -158,6 +171,40 @@ export default function AdminDashboard() {
       setExcluindoLinks(false)
     }
   }
+
+
+async function handleGerarPix() {
+  if (gerandoPix) return
+
+  setGerandoPix(true)
+  setErroPix('')
+  setPixTeste(null)
+
+  try {
+    const { data, error } = await supabase.functions.invoke(
+      'gerar-pix',
+      {
+        body: {
+          tentativa_id: crypto.randomUUID(),
+        },
+      }
+    )
+
+    if (error) throw error
+
+    if (!data?.sucesso || !data?.qr_code) {
+      throw new Error('O Mercado Pago não retornou um Pix válido.')
+    }
+
+    setPixTeste(data)
+  } catch (error) {
+    console.error('Erro ao gerar Pix:', error)
+    setErroPix('Não foi possível gerar o Pix de teste.')
+  } finally {
+    setGerandoPix(false)
+  }
+}
+
 
   const linksDisponiveis = linksCadastro.filter(
     (link) =>
@@ -342,6 +389,59 @@ export default function AdminDashboard() {
 
           </div>
         </section>
+
+        
+<section className="mt-5 sm:mt-10 border border-[#c5a46d]/20 bg-[#181818] p-3 sm:p-6">
+
+  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+
+    <div>
+      <h3 className="text-lg sm:text-xl font-serif">
+        Testes financeiros
+      </h3>
+
+      <p className="mt-2 text-sm text-gray-400">
+        Ambiente de teste do Mercado Pago.
+      </p>
+    </div>
+
+    <button
+      type="button"
+      onClick={handleGerarPix}
+      disabled={gerandoPix}
+      className="bg-[#c5a46d] text-[#111111] px-6 py-3 text-sm font-medium hover:bg-[#d6b982] transition disabled:opacity-50"
+    >
+      {gerandoPix
+        ? 'Gerando Pix...'
+        : 'Gerar Pix de teste'}
+    </button>
+
+  </div>
+
+  <p className="mt-4 text-xs text-amber-400">
+    Cobrança de teste de R$ 50,00.
+    Não realize pagamentos reais.
+  </p>
+
+  {erroPix && (
+    <p className="mt-4 text-sm text-red-400">
+      {erroPix}
+    </p>
+  )}
+
+  {pixTeste && (
+    <div className="mt-6">
+      <PagamentoPix
+        key={pixTeste.order_id}
+        valor={Number(pixTeste.valor)}
+        qrCode={pixTeste.qr_code}
+        qrCodeBase64={pixTeste.qr_code_base64 ?? ''}
+      />
+    </div>
+  )}
+
+</section>
+
 
       </main>
     </div>
