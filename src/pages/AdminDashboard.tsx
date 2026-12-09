@@ -442,7 +442,6 @@ async function handleGerarPix() {
 
 </section>
 
-
       </main>
     </div>
   )

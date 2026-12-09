@@ -9,20 +9,35 @@ interface Presente {
   descricao: string | null
   imagem_url: string | null
   ativo: boolean
+  valor_meta: number | null
 }
 
 const bucket = supabase.storage.from('presentes')
-const campos = 'id, titulo, descricao, imagem_url, ativo'
+const campos = 'id, titulo, descricao, imagem_url, ativo, valor_meta'
 const extensoes: Record<string, string> = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
   'image/webp': 'webp',
 }
 
-const campo =
-  'w-full rounded-sm border border-gray-700 bg-[#222] px-4 py-3 text-white focus:border-[#c5a46d]'
-const botao =
-  'rounded-sm border border-[#c5a46d]/50 px-4 py-2 text-sm text-[#d7ba85] disabled:opacity-50'
+const campo = 'w-full rounded-sm border border-gray-700 bg-[#222] px-4 py-3 text-white focus:border-[#c5a46d]'
+const botao = 'rounded-sm border border-[#c5a46d]/50 px-4 py-2 text-sm text-[#d7ba85] disabled:opacity-50'
+
+function formatarMoeda(valor: number) {
+  return valor.toLocaleString('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+  })
+}
+
+function formatarMeta(digitos: string) {
+  if (!digitos) return ''
+
+  return (Number(digitos) / 100).toLocaleString('pt-BR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
+}
 
 async function removerImagem(url: string | null, formandoId: string) {
   if (!url) return
@@ -58,6 +73,7 @@ function ListaDoFormando({ formandoId }: { formandoId: string }) {
   const [editando, setEditando] = useState<Presente | null>(null)
   const [titulo, setTitulo] = useState('')
   const [descricao, setDescricao] = useState('')
+  const [valorMeta, setValorMeta] = useState('')
   const [ativo, setAtivo] = useState(true)
   const [foto, setFoto] = useState<File | null>(null)
   const [preview, setPreview] = useState('')
@@ -104,6 +120,13 @@ function ListaDoFormando({ formandoId }: { formandoId: string }) {
     setEditando(presente)
     setTitulo(presente?.titulo ?? '')
     setDescricao(presente?.descricao ?? '')
+
+    setValorMeta(
+      presente?.valor_meta != null
+        ? String(Math.round(presente.valor_meta * 100))
+        : ''
+    )
+
     setAtivo(presente?.ativo ?? true)
     setFoto(null)
     setAviso('')
@@ -118,6 +141,19 @@ function ListaDoFormando({ formandoId }: { formandoId: string }) {
       setAviso('Informe o título do presente.')
       return
     }
+
+    const metaCentavos = Number(valorMeta)
+
+    if (
+      !Number.isSafeInteger(metaCentavos) ||
+      metaCentavos <= 0 ||
+      metaCentavos > 999999999999
+    ) {
+      setAviso('Informe uma meta de arrecadação válida.')
+      return
+    }
+
+    const meta = metaCentavos / 100
 
     setOcupado(true)
     setAviso('')
@@ -143,11 +179,12 @@ function ListaDoFormando({ formandoId }: { formandoId: string }) {
         descricao: descricao.trim() || null,
         ativo,
         imagem_url: imagemUrl,
+        valor_meta: meta,
       }
 
       const operacao = editando
         ? supabase.from('presentes').update(dados)
-            .eq('id', editando.id).eq('formando_id', formandoId)
+          .eq('id', editando.id).eq('formando_id', formandoId)
         : supabase.from('presentes').insert({ ...dados, formando_id: formandoId })
 
       const { data, error, status } = await operacao.select(campos).single()
@@ -254,6 +291,40 @@ function ListaDoFormando({ formandoId }: { formandoId: string }) {
               </label>
 
               <label className="block">
+                <span className="mb-2 block">
+                  Meta de arrecadação
+                </span>
+
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#c5a46d]">
+                    R$
+                  </span>
+
+                  <input
+                    required
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="0,00"
+                    value={formatarMeta(valorMeta)}
+                    className={`${campo} pl-12`}
+                    onChange={e => {
+                      const digitos = e.target.value
+                        .replace(/\D/g, '')
+                        .replace(/^0+(?=\d)/, '')
+                        .slice(0, 12)
+
+                      setValorMeta(digitos)
+                    }}
+                  />
+                </div>
+
+                <p className="mt-2 text-xs leading-relaxed text-gray-400">
+                  Os visitantes poderão contribuir com qualquer valor
+                  até que a meta de arrecadação seja alcançada.
+                </p>
+              </label>
+
+              <label className="block">
                 <span className="mb-2 block">Imagem (opcional)</span>
                 <input type="file" accept="image/jpeg,image/png,image/webp"
                   className="block w-full text-sm"
@@ -308,6 +379,11 @@ function ListaDoFormando({ formandoId }: { formandoId: string }) {
                 )}
                 <div className="min-w-0 flex-1">
                   <h2 className="break-words font-serif text-xl">{item.titulo}</h2>
+                  <p className="mt-1 text-sm font-medium text-[#c5a46d]">
+                    {item.valor_meta != null
+                      ? `Meta: ${formatarMoeda(item.valor_meta)}`
+                      : 'Meta não definida'}
+                  </p>
                   <p className="text-sm text-gray-400">{item.ativo ? 'Ativo' : 'Inativo'}</p>
                 </div>
                 <button className={botao} disabled={ocupado || aberto}
