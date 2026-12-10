@@ -1,4 +1,3 @@
-
 [functions.gerar-pix]
 enabled = true
 verify_jwt = false
@@ -9,3 +8,34 @@ entrypoint = "./functions/gerar-pix/index.ts"
 # Specifies static files to be bundled with the function. Supports glob patterns.
 # For example, if you want to serve static HTML pages in your function:
 # static_files = [ "./functions/gerar-pix/*.html" ]
+
+[functions.mercadopago-webhook]
+enabled = true
+verify_jwt = false
+import_map = "./functions/mercadopago-webhook/deno.json"
+# Uncomment to specify a custom file path to the entrypoint.
+# Supported file extensions are: .ts, .js, .mjs, .jsx, .tsx
+entrypoint = "./functions/mercadopago-webhook/index.ts"
+# Specifies static files to be bundled with the function. Supports glob patterns.
+# For example, if you want to serve static HTML pages in your function:
+# static_files = [ "./functions/mercadopago-webhook/*.html" ]
+[functions.cancelar-pix]
+enabled = true
+verify_jwt = false
+import_map = "./functions/cancelar-pix/deno.json"
+# Uncomment to specify a custom file path to the entrypoint.
+# Supported file extensions are: .ts, .js, .mjs, .jsx, .tsx
+entrypoint = "./functions/cancelar-pix/index.ts"
+# Specifies static files to be bundled with the function. Supports glob patterns.
+# For example, if you want to serve static HTML pages in your function:
+# static_files = [ "./functions/cancelar-pix/*.html" ]
+[functions.conciliar-pagamentos]
+enabled = true
+verify_jwt = false
+import_map = "./functions/conciliar-pagamentos/deno.json"
+# Uncomment to specify a custom file path to the entrypoint.
+# Supported file extensions are: .ts, .js, .mjs, .jsx, .tsx
+entrypoint = "./functions/conciliar-pagamentos/index.ts"
+# Specifies static files to be bundled with the function. Supports glob patterns.
+# For example, if you want to serve static HTML pages in your function:
+# static_files = [ "./functions/conciliar-pagamentos/*.html" ]

@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import ConfirmarContribuicao from '../components/ConfirmarContribuicao'
+import ProgressoArrecadacao from '../components/ProgressoArrecadacao'
+import PagamentoPix from '../components/PagamentoPix'
+import type { ContribuicaoPix } from '../types/pagamento'
 
 interface Formando {
   id: string
@@ -8,11 +11,19 @@ interface Formando {
   curso: string
 }
 
+interface Arrecadacao {
+  valor_meta: number
+  valor_arrecadado: number
+  valor_disponivel: number
+  percentual_arrecadado: number
+}
+
 interface Presente {
   id: string
   titulo: string
   descricao: string | null
   imagem_url: string | null
+  arrecadacao: Arrecadacao | null
 }
 
 function lerCentavos(texto: string): number | null {
@@ -26,7 +37,19 @@ function lerCentavos(texto: string): number | null {
   return Number.isSafeInteger(total) && total > 0 ? total : null
 }
 
-function ListaDePresentes({ formando }: { formando: Formando }) {
+interface ListaDePresentesProps {
+  formando: Formando
+  aoGerarPix: (titulo: string, pix: ContribuicaoPix) => void
+  contribuicaoBloqueada: boolean
+  setContribuicaoBloqueada: (bloqueado: boolean) => void
+}
+
+function ListaDePresentes({
+  formando,
+  aoGerarPix,
+  contribuicaoBloqueada,
+  setContribuicaoBloqueada,
+}: ListaDePresentesProps) {
   const [presentes, setPresentes] = useState<Presente[]>([])
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState(false)
@@ -35,11 +58,6 @@ function ListaDePresentes({ formando }: { formando: Formando }) {
   const [valor, setValor] = useState('')
   const [valorConfirmado, setValorConfirmado] = useState<number | null>(null)
   const [erroValor, setErroValor] = useState('')
-  const [registro, setRegistro] = useState<{
-    id: string
-    titulo: string
-    centavos: number
-  } | null>(null)
 
   useEffect(() => {
     let atual = true
@@ -57,7 +75,40 @@ function ListaDePresentes({ formando }: { formando: Formando }) {
           .order('created_at', { ascending: false })
 
         if (error) throw error
-        if (atual) setPresentes(data ?? [])
+
+        const presentesComArrecadacao = await Promise.all(
+          (data ?? []).map(async presente => {
+            const { data: arrecadacao, error: erroArrecadacao } =
+              await supabase
+                .rpc('consultar_arrecadacao_publica', {
+                  p_presente_id: presente.id,
+                })
+                .maybeSingle()
+
+            if (erroArrecadacao) throw erroArrecadacao
+
+            const dadosArrecadacao = arrecadacao as unknown as {
+              valor_meta: number | string
+              valor_arrecadado: number | string
+              valor_disponivel: number | string
+              percentual_arrecadado: number | string
+            } | null
+
+            return {
+              ...presente,
+              arrecadacao: dadosArrecadacao
+                ? {
+                  valor_meta: Number(dadosArrecadacao.valor_meta),
+                  valor_arrecadado: Number(dadosArrecadacao.valor_arrecadado),
+                  valor_disponivel: Number(dadosArrecadacao.valor_disponivel),
+                  percentual_arrecadado: Number(dadosArrecadacao.percentual_arrecadado),
+                }
+                : null,
+            }
+          }),
+        )
+
+        if (atual) setPresentes(presentesComArrecadacao)
       } catch {
         if (atual) setErro(true)
       } finally {
@@ -69,29 +120,78 @@ function ListaDePresentes({ formando }: { formando: Formando }) {
     return () => { atual = false }
   }, [formando.id, tentativa])
 
-  if (registro) {
-    const valorFormatado = (registro.centavos / 100).toLocaleString('pt-BR', {
-      style: 'currency',
-      currency: 'BRL',
-    })
+  useEffect(() => {
+    let ativo = true
+    let atualizando = false
 
-    return (
-      <section role="status" className="mt-10 border border-[#e2dbcf] bg-white p-6">
-        <h2 className="font-serif text-2xl">Contribuição registrada</h2>
-        <p className="mt-3 text-sm text-[#686157]">
-          {valorFormatado} para {formando.nome} · {registro.titulo}
-        </p>
-        <p className="mt-2 text-sm">Aguardando pagamento.</p>
-        <button
-          type="button"
-          onClick={() => setRegistro(null)}
-          className="mt-5 text-sm underline"
-        >
-          Voltar à lista
-        </button>
-      </section>
+    async function atualizarArrecadacao() {
+      if (atualizando || document.hidden) return
+
+      atualizando = true
+
+      try {
+        const atualizacoes = await Promise.all(
+          presentes.map(async presente => {
+            const { data, error } = await supabase
+              .rpc('consultar_arrecadacao_publica', {
+                p_presente_id: presente.id,
+              })
+              .maybeSingle()
+
+            if (error) throw error
+
+            const dadosArrecadacao = data as unknown as {
+              valor_meta: number | string
+              valor_arrecadado: number | string
+              valor_disponivel: number | string
+              percentual_arrecadado: number | string
+            } | null
+
+            return {
+              id: presente.id,
+              arrecadacao: dadosArrecadacao
+                ? {
+                  valor_meta: Number(dadosArrecadacao.valor_meta),
+                  valor_arrecadado: Number(dadosArrecadacao.valor_arrecadado),
+                  valor_disponivel: Number(dadosArrecadacao.valor_disponivel),
+                  percentual_arrecadado: Number(dadosArrecadacao.percentual_arrecadado),
+                }
+                : null,
+            }
+          }),
+        )
+
+        if (!ativo) return
+
+        setPresentes(anteriores =>
+          anteriores.map(presente => {
+            const atualizado = atualizacoes.find(
+              item => item.id === presente.id,
+            )
+
+            return atualizado
+              ? { ...presente, arrecadacao: atualizado.arrecadacao }
+              : presente
+          }),
+        )
+      } catch (erro) {
+        console.error('Erro ao atualizar arrecadação:', erro)
+      } finally {
+        atualizando = false
+      }
+    }
+
+    const intervalo = window.setInterval(
+      atualizarArrecadacao,
+      15000,
     )
-  }
+
+    return () => {
+      ativo = false
+      window.clearInterval(intervalo)
+    }
+  }, [presentes])
+
 
   return (
     <section className="mt-10" aria-labelledby="titulo-lista" aria-busy={carregando}>
@@ -140,6 +240,20 @@ function ListaDePresentes({ formando }: { formando: Formando }) {
                     {presente.descricao}
                   </p>
                 )}
+
+                {presente.arrecadacao ? (
+                  <ProgressoArrecadacao
+                    meta={presente.arrecadacao.valor_meta}
+                    arrecadado={presente.arrecadacao.valor_arrecadado}
+                    disponivel={presente.arrecadacao.valor_disponivel}
+                    percentual={presente.arrecadacao.percentual_arrecadado}
+                  />
+                ) : (
+                  <p className="mt-4 text-xs text-[#686157]">
+                    Arrecadação indisponível.
+                  </p>
+                )}
+
                 {presenteSelecionadoId === presente.id ? (
                   <div className="mt-5 border-t border-[#e2dbcf] pt-4">
                     {valorConfirmado !== null ? (
@@ -167,8 +281,9 @@ function ListaDePresentes({ formando }: { formando: Formando }) {
                         <ConfirmarContribuicao
                           presenteId={presente.id}
                           valorCentavos={valorConfirmado}
-                          onRegistrada={id => {
-                            setRegistro({ id, titulo: presente.titulo, centavos: valorConfirmado })
+                          onBloqueioAlterado={setContribuicaoBloqueada}
+                          onRegistrada={pix => {
+                            aoGerarPix(presente.titulo, pix)
                             setPresenteSelecionadoId(null)
                             setValorConfirmado(null)
                             setValor('')
@@ -177,6 +292,7 @@ function ListaDePresentes({ formando }: { formando: Formando }) {
 
                         <button
                           type="button"
+                          disabled={contribuicaoBloqueada}
                           onClick={() => setValorConfirmado(null)}
                           className="mt-4 text-sm underline"
                         >
@@ -191,6 +307,28 @@ function ListaDePresentes({ formando }: { formando: Formando }) {
 
                           if (centavos === null) {
                             setErroValor('Informe um valor maior que zero, como 50,90.')
+                            return
+                          }
+
+                          if (!presente.arrecadacao) {
+                            setErroValor('Não foi possível consultar o saldo disponível.')
+                            return
+                          }
+
+                          const limiteCentavos = Math.round(
+                            presente.arrecadacao.valor_disponivel * 100,
+                          )
+
+                          if (centavos > limiteCentavos) {
+                            const limiteFormatado =
+                              presente.arrecadacao.valor_disponivel.toLocaleString('pt-BR', {
+                                style: 'currency',
+                                currency: 'BRL',
+                              })
+
+                            setErroValor(
+                              `O valor máximo disponível é de ${limiteFormatado}.`,
+                            )
                             return
                           }
 
@@ -238,6 +376,7 @@ function ListaDePresentes({ formando }: { formando: Formando }) {
 
                     <button
                       type="button"
+                      disabled={contribuicaoBloqueada}
                       onClick={() => {
                         setPresenteSelecionadoId(null)
                         setValorConfirmado(null)
@@ -252,15 +391,27 @@ function ListaDePresentes({ formando }: { formando: Formando }) {
                 ) : (
                   <button
                     type="button"
+                    disabled={
+                      contribuicaoBloqueada ||
+                      !presente.arrecadacao ||
+                      presente.arrecadacao.valor_disponivel <= 0
+                    }
                     onClick={() => {
                       setValor('')
                       setValorConfirmado(null)
                       setErroValor('')
                       setPresenteSelecionadoId(presente.id)
                     }}
-                    className="mt-5 rounded-sm bg-[#201d19] px-5 py-3 text-sm text-white hover:bg-[#413a31]"
+                    className="mt-5 w-full rounded-sm bg-[#201d19] px-5 py-3 text-sm text-white transition-colors hover:bg-[#413a31] disabled:cursor-not-allowed disabled:bg-[#eae4d9] disabled:text-[#686157]"
                   >
-                    Escolher presente
+                    {!presente.arrecadacao
+                      ? 'Temporariamente indisponível'
+                      : presente.arrecadacao.valor_arrecadado >=
+                        presente.arrecadacao.valor_meta
+                        ? 'Meta atingida'
+                        : presente.arrecadacao.valor_disponivel <= 0
+                          ? 'Saldo reservado'
+                          : 'Escolher presente'}
                   </button>
                 )}
               </div>
@@ -278,6 +429,138 @@ export default function Presentes() {
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState(false)
   const [tentativa, setTentativa] = useState(0)
+  const [contribuicaoBloqueada, setContribuicaoBloqueada] =
+    useState(false)
+
+  const [registro, setRegistro] = useState<{
+    formandoNome: string
+    titulo: string
+    pix: ContribuicaoPix
+  } | null>(null)
+  const [idParaRecuperar] = useState(
+    () => new URLSearchParams(window.location.search).get('contribuicao'),
+  )
+  const [recuperandoPix, setRecuperandoPix] = useState(Boolean(idParaRecuperar))
+  const [avisoRecuperacao, setAvisoRecuperacao] = useState('')
+  const idEmAcompanhamento = registro?.pix.contribuicao_id ?? idParaRecuperar
+
+  useEffect(() => {
+    if (!idEmAcompanhamento) return
+
+    let ativo = true
+    let consultando = false
+    let encerrado = false
+
+    async function recuperarPix(id: string) {
+
+      if (consultando || encerrado) return
+      consultando = true
+
+      try {
+        const token = sessionStorage.getItem(`pix:token:${id}`)
+
+        if (!token) {
+          setAvisoRecuperacao(
+            'Abra esta contribuição na mesma aba em que você gerou o Pix.',
+          )
+          return
+        }
+
+        const { data, error } = await supabase.functions.invoke(
+          'consultar-contribuicao',
+          { body: { contribuicao_id: id, recuperacao_token: token } },
+        )
+
+        if (!ativo) return
+
+        if (error || !data || data.contribuicao_id !== id) {
+          setAvisoRecuperacao(
+            'Não foi possível consultar a contribuição. Atualize a página para tentar novamente.',
+          )
+          return
+        }
+
+        if (data.status === 'pago') {
+          encerrado = true
+          setRegistro(null)
+          setAvisoRecuperacao('Pagamento confirmado. Obrigado pela contribuição!')
+          return
+        }
+
+        if (data.status === 'cancelado' || data.status === 'reembolsado') {
+          setAvisoRecuperacao(
+            data.status === 'cancelado'
+              ? 'Esta contribuição foi cancelada.'
+              : 'Esta contribuição foi reembolsada.',
+          )
+          return
+        }
+
+        const expiracao = Date.parse(data.pix_expira_em ?? '')
+
+        if (
+          data.status === 'expirado' ||
+          (data.status === 'aguardando_pagamento' && expiracao <= Date.now())
+        ) {
+          setAvisoRecuperacao('O prazo para pagar este Pix terminou.')
+          return
+        }
+
+        if (
+          data.status !== 'aguardando_pagamento' ||
+          !data.pix_copia_cola ||
+          !Number.isFinite(expiracao)
+        ) {
+          setAvisoRecuperacao(
+            'O Pix ainda não está disponível. Atualize a página em instantes para consultar a mesma contribuição.',
+          )
+          return
+        }
+
+        const valor = Number(data.valor)
+
+        if (data.ambiente !== 'teste' || !Number.isFinite(valor) || valor <= 0) {
+          setAvisoRecuperacao('Não foi possível confirmar os dados deste Pix.')
+          return
+        }
+
+        setAvisoRecuperacao('')
+        setRegistro({
+          formandoNome: data.formando_nome,
+          titulo: data.presente_titulo,
+          pix: {
+            contribuicao_id: id,
+            ambiente: 'teste',
+            status: 'aguardando_pagamento',
+            valor: valor.toFixed(2),
+            qr_code: data.pix_copia_cola,
+            qr_code_base64: null,
+            pix_expira_em: data.pix_expira_em,
+          },
+        })
+      } catch {
+        if (ativo) {
+          setAvisoRecuperacao(
+            'Falha ao recuperar o Pix. Atualize a página para tentar novamente.',
+          )
+        }
+      } finally {
+        consultando = false
+        if (ativo) setRecuperandoPix(false)
+      }
+    }
+
+    void recuperarPix(idEmAcompanhamento)
+
+    const intervalo = window.setInterval(() => {
+      void recuperarPix(idEmAcompanhamento)
+    }, 10_000)
+
+    return () => {
+      ativo = false
+      window.clearInterval(intervalo)
+    }
+  }, [idEmAcompanhamento])
 
   useEffect(() => {
     let atual = true
@@ -307,6 +590,74 @@ export default function Presentes() {
   }, [tentativa])
 
   const selecionado = formandos.find(formando => formando.id === selecionadoId)
+
+  useEffect(() => {
+    if (!contribuicaoBloqueada) return
+
+    function impedirSaida(event: BeforeUnloadEvent) {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+
+    window.addEventListener('beforeunload', impedirSaida)
+
+    return () => {
+      window.removeEventListener('beforeunload', impedirSaida)
+    }
+  }, [contribuicaoBloqueada])
+
+  if (recuperandoPix || avisoRecuperacao) {
+    return (
+      <main className="min-h-screen bg-[#f5f1e9] px-6 py-32 text-center">
+        <p role="status" className="text-[#201d19]">
+          {recuperandoPix ? 'Recuperando seu Pix...' : avisoRecuperacao}
+        </p>
+
+        {avisoRecuperacao && (
+          <a
+            href="/presentes"
+            className="mt-5 inline-block text-sm underline"
+          >
+            Voltar aos presentes
+          </a>
+        )}
+      </main>
+    )
+  }
+
+  if (registro) {
+    return (
+      <main className="min-h-screen bg-[#f5f1e9] px-5 pb-20 pt-32">
+        <div className="mb-6 text-center">
+          <p className="text-xs uppercase tracking-[0.2em] text-[#a68a54]">
+            Sua contribuição
+          </p>
+
+          <h2 className="mt-2 font-serif text-2xl text-[#201d19]">
+            {registro.titulo}
+          </h2>
+
+          <p className="mt-2 text-sm text-[#686157]">
+            Para {registro.formandoNome}
+          </p>
+        </div>
+
+        <PagamentoPix
+          key={registro.pix.contribuicao_id}
+          valor={Number(registro.pix.valor)}
+          qrCode={registro.pix.qr_code}
+          qrCodeBase64={registro.pix.qr_code_base64 ?? ''}
+          expiraEm={registro.pix.pix_expira_em}
+          ambiente={registro.pix.ambiente}
+        />
+
+        <p className="mx-auto mt-5 max-w-md text-center text-xs leading-5 text-[#686157]">
+          Mantenha esta página aberta enquanto a situação
+          da contribuição não for confirmada.
+        </p>
+      </main>
+    )
+  }
 
   return (
     <main className="min-h-screen bg-[#f5f1e9] px-5 pb-20 pt-32 text-[#201d19]">
@@ -343,8 +694,13 @@ export default function Presentes() {
             <select
               id="formando"
               value={selecionadoId}
-              onChange={event => setSelecionadoId(event.target.value)}
-              className="w-full rounded-sm border border-[#c7bcaa] bg-white px-4 py-3 focus:border-[#a1844f]"
+              disabled={contribuicaoBloqueada}
+              onChange={event => {
+                if (!contribuicaoBloqueada) {
+                  setSelecionadoId(event.target.value)
+                }
+              }}
+              className="w-full rounded-sm border border-[#c7bcaa] bg-white px-4 py-3 focus:border-[#a1844f] disabled:cursor-not-allowed disabled:opacity-60"
             >
               <option value="">Selecione um formando</option>
               {formandos.map(formando => (
@@ -357,7 +713,19 @@ export default function Presentes() {
         )}
 
         {selecionado && (
-          <ListaDePresentes key={selecionado.id} formando={selecionado} />
+          <ListaDePresentes
+            key={selecionado.id}
+            formando={selecionado}
+            aoGerarPix={(titulo, pix) => {
+              const url = new URL(window.location.href)
+              url.searchParams.set('contribuicao', pix.contribuicao_id)
+              window.history.replaceState(window.history.state, '', url)
+              setRegistro({ titulo, formandoNome: selecionado.nome, pix })
+              setContribuicaoBloqueada(false)
+            }}
+            contribuicaoBloqueada={contribuicaoBloqueada}
+            setContribuicaoBloqueada={setContribuicaoBloqueada}
+          />
         )}
       </div>
     </main>
