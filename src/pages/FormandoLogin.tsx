@@ -1,33 +1,82 @@
-
 import { useEffect, useState, type SyntheticEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import GoogleLoginButton from '../components/GoogleLoginButton'
 
 export default function FormandoLogin() {
-  const { signIn, isFormando, formandoLoading } = useAuth()
+  const {
+    signIn,
+    signInWithGoogle,
+    signOut,
+    session,
+    isFormando,
+    formandoLoading,
+    loading: authLoading,
+  } = useAuth()
+
   const navigate = useNavigate()
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [googleLoading, setGoogleLoading] = useState(false)
+
+  const verificando = authLoading || formandoLoading
+  const bloqueado = loading || googleLoading || verificando
+
+  const acessoNegado =
+    !verificando && !!session && !isFormando
 
   useEffect(() => {
+    if (verificando || !session) return
+
     if (isFormando) {
       navigate('/formando/painel', { replace: true })
     }
-  }, [isFormando, navigate])
+  }, [session, isFormando, verificando, navigate])
 
   async function handleSubmit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault()
+
+    if (bloqueado) return
+
     setError('')
     setLoading(true)
 
     try {
       await signIn(email.trim(), password)
-      navigate('/formando/painel', { replace: true })
     } catch {
       setError('E-mail ou senha inválidos.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function handleGoogleLogin() {
+    if (bloqueado) return
+
+    setError('')
+    setGoogleLoading(true)
+
+    try {
+      await signInWithGoogle('formando')
+    } catch {
+      setError('Não foi possível entrar com o Google.')
+      setGoogleLoading(false)
+    }
+  }
+
+  async function handleTrocarConta() {
+    setError('')
+    setLoading(true)
+
+    try {
+      await signOut()
+      setPassword('')
+      setGoogleLoading(false)
+    } catch {
+      setError('Não foi possível encerrar a sessão.')
     } finally {
       setLoading(false)
     }
@@ -51,55 +100,119 @@ export default function FormandoLogin() {
           </p>
         </div>
 
-        <div className="border border-[#c5a46d]/30 rounded-sm p-8 bg-[#181818]">
+        <div className="border border-[#c5a46d]/30 rounded-sm p-6 sm:p-8 bg-[#181818]">
 
-          <form onSubmit={handleSubmit} className="space-y-6">
+          {verificando || (session && isFormando) ? (
+            <p className="text-gray-400 text-sm text-center py-6">
+              Verificando acesso...
+            </p>
+          ) : acessoNegado ? (
+            <div className="space-y-5 text-center">
 
-            <div>
-              <label className="block text-gray-300 text-sm mb-2">
-                E-mail
-              </label>
-
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                className="w-full bg-[#222222] border border-gray-700 text-white px-4 py-3 outline-none focus:border-[#c5a46d]"
-                placeholder="Seu e-mail"
-              />
-            </div>
-
-            <div>
-              <label className="block text-gray-300 text-sm mb-2">
-                Senha
-              </label>
-
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                className="w-full bg-[#222222] border border-gray-700 text-white px-4 py-3 outline-none focus:border-[#c5a46d]"
-                placeholder="Sua senha"
-              />
-            </div>
-
-            {error && (
               <p className="text-red-400 text-sm">
-                {error}
+                Esta conta não está vinculada a um formando cadastrado.
               </p>
-            )}
 
-            <button
-              type="submit"
-              disabled={loading || formandoLoading}
-              className="w-full bg-[#c5a46d] text-[#111111] py-3 uppercase tracking-widest text-sm font-semibold hover:bg-[#d7ba85] transition disabled:opacity-50"
-            >
-              {loading ? 'Entrando...' : 'Entrar'}
-            </button>
+              <p className="text-gray-400 text-sm break-all">
+                {session?.user.email}
+              </p>
 
-          </form>
+              <button
+                type="button"
+                onClick={handleTrocarConta}
+                disabled={loading}
+                className="w-full border border-[#c5a46d]/50 text-[#c5a46d] py-3 text-sm hover:bg-[#c5a46d]/10 transition disabled:opacity-50"
+              >
+                {loading ? 'Saindo...' : 'Entrar com outra conta'}
+              </button>
+
+              {error && (
+                <p role="alert" className="text-red-400 text-sm">
+                  {error}
+                </p>
+              )}
+
+            </div>
+          ) : (
+            <>
+              <form onSubmit={handleSubmit} className="space-y-6">
+
+                <div>
+                  <label
+                    htmlFor="formando-email"
+                    className="block text-gray-300 text-sm mb-2"
+                  >
+                    E-mail
+                  </label>
+
+                  <input
+                    id="formando-email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    disabled={bloqueado}
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    className="w-full bg-[#222222] border border-gray-700 text-white px-4 py-3 outline-none focus:border-[#c5a46d]"
+                    placeholder="Seu e-mail"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="formando-password"
+                    className="block text-gray-300 text-sm mb-2"
+                  >
+                    Senha
+                  </label>
+
+                  <input
+                    id="formando-password"
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                    disabled={bloqueado}
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    className="w-full bg-[#222222] border border-gray-700 text-white px-4 py-3 outline-none focus:border-[#c5a46d]"
+                    placeholder="Sua senha"
+                  />
+                </div>
+
+                {error && (
+                  <p role="alert" className="text-red-400 text-sm">
+                    {error}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={bloqueado}
+                  className="w-full bg-[#c5a46d] text-[#111111] py-3 uppercase tracking-widest text-sm font-semibold hover:bg-[#d7ba85] transition disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {loading ? 'Entrando...' : 'Entrar'}
+                </button>
+
+              </form>
+
+              <div className="flex items-center gap-4 my-6">
+                <div className="flex-1 h-px bg-gray-700" />
+
+                <span className="text-gray-500 text-xs">
+                  ou
+                </span>
+
+                <div className="flex-1 h-px bg-gray-700" />
+              </div>
+
+              <GoogleLoginButton
+                onClick={handleGoogleLogin}
+                loading={googleLoading}
+                disabled={bloqueado}
+              />
+            </>
+          )}
+
         </div>
 
         <div className="text-center mt-8">

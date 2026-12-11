@@ -1,4 +1,3 @@
-
 import {
   createContext,
   useContext,
@@ -19,6 +18,7 @@ interface AuthContextType {
   formandoId: string | null
   formandoLoading: boolean
   signIn: (email: string, password: string) => Promise<void>
+  signInWithGoogle: (area: 'admin' | 'formando') => Promise<void>
   signOut: () => Promise<void>
 }
 
@@ -34,6 +34,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isFormando, setIsFormando] = useState(false)
   const [formandoId, setFormandoId] = useState<string | null>(null)
   const [formandoLoading, setFormandoLoading] = useState(true)
+  const [adminVerificadoId, setAdminVerificadoId] =
+    useState<string | null>(null)
+
+  const [formandoVerificadoId, setFormandoVerificadoId] =
+    useState<string | null>(null)
+
+  const usuarioId = session?.user.id ?? null
 
   useEffect(() => {
     let mounted = true
@@ -70,8 +77,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let active = true
 
     async function checkAdmin() {
-      if (!session) {
-        setIsAdmin(false)
+      setIsAdmin(false)
+      setAdminVerificadoId(null)
+
+      if (!usuarioId) {
         setAdminLoading(false)
         return
       }
@@ -83,12 +92,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!active) return
 
       if (error) {
-        console.error('Erro ao verificar administrador:', error.message)
-        setIsAdmin(false)
-      } else {
-        setIsAdmin(data === true)
+        console.error(
+          'Erro ao verificar administrador:',
+          error.message
+        )
       }
 
+      setIsAdmin(!error && data === true)
+      setAdminVerificadoId(usuarioId)
       setAdminLoading(false)
     }
 
@@ -97,42 +108,53 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false
     }
-  }, [session])
+  }, [usuarioId])
 
   useEffect(() => {
     let active = true
 
     async function checkFormando() {
-      if (!session) {
-        setIsFormando(false)
-        setFormandoId(null)
+      setIsFormando(false)
+      setFormandoId(null)
+      setFormandoVerificadoId(null)
+
+      if (!usuarioId) {
         setFormandoLoading(false)
         return
       }
 
       setFormandoLoading(true)
 
-      const { data, error } = await supabase
-        .from('formandos')
-        .select('id')
-        .eq('auth_user_id', session.user.id)
-        .maybeSingle()
+      try {
+        const { data, error } = await supabase
+          .from('formandos')
+          .select('id')
+          .eq('auth_user_id', usuarioId)
+          .maybeSingle()
 
-      if (!active) return
+        if (!active) return
 
-      if (error) {
-        console.error('Erro ao verificar formando:', error.message)
+        if (error) {
+          throw error
+        }
+
+        if (data) {
+          setIsFormando(true)
+          setFormandoId(data.id)
+        }
+      } catch (error) {
+        if (!active) return
+
+        console.error('Erro ao verificar formando:', error)
+
         setIsFormando(false)
         setFormandoId(null)
-      } else if (data) {
-        setIsFormando(true)
-        setFormandoId(data.id)
-      } else {
-        setIsFormando(false)
-        setFormandoId(null)
+      } finally {
+        if (active) {
+          setFormandoVerificadoId(usuarioId)
+          setFormandoLoading(false)
+        }
       }
-
-      setFormandoLoading(false)
     }
 
     checkFormando()
@@ -140,12 +162,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false
     }
-  }, [session])
+  }, [usuarioId])
 
   async function signIn(email: string, password: string) {
     const { error } = await supabase.auth.signInWithPassword({
       email,
       password,
+    })
+
+    if (error) {
+      throw error
+    }
+  }
+
+  async function signInWithGoogle(area: 'admin' | 'formando') {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: `${window.location.origin}/${area}/login`,
+        queryParams: {
+          prompt: 'select_account',
+        },
+      },
     })
 
     if (error) {
@@ -166,12 +204,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         session,
         loading,
-        isAdmin,
-        adminLoading,
-        isFormando,
-        formandoId,
-        formandoLoading,
+
+        isAdmin:
+          !!usuarioId &&
+          adminVerificadoId === usuarioId &&
+          isAdmin,
+
+        adminLoading:
+          loading ||
+          adminLoading ||
+          adminVerificadoId !== usuarioId,
+
+        isFormando:
+          !!usuarioId &&
+          formandoVerificadoId === usuarioId &&
+          isFormando,
+
+        formandoId:
+          usuarioId && formandoVerificadoId === usuarioId
+            ? formandoId
+            : null,
+
+        formandoLoading:
+          loading ||
+          formandoLoading ||
+          formandoVerificadoId !== usuarioId,
+
         signIn,
+        signInWithGoogle,
         signOut,
       }}
     >

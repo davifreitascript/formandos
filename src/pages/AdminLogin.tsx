@@ -1,26 +1,40 @@
-
 import { useEffect, useState, type SyntheticEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import GoogleLoginButton from '../components/GoogleLoginButton'
 
 export default function AdminLogin() {
-  const { signIn, isAdmin } = useAuth()
+  const {
+    signIn,
+    signInWithGoogle,
+    signOut,
+    session,
+    isAdmin,
+    adminLoading,
+    loading: authLoading,
+  } = useAuth()
+
   const navigate = useNavigate()
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [googleLoading, setGoogleLoading] = useState(false)
+
+  const verificando = authLoading || adminLoading
+  const bloqueado = loading || googleLoading || verificando
 
   async function handleSubmit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault()
+
+    if (bloqueado) return
+
     setError('')
     setLoading(true)
 
     try {
       await signIn(email, password)
-
-      navigate('/admin', { replace: true })
     } catch {
       setError('E-mail ou senha inválidos.')
     } finally {
@@ -28,11 +42,44 @@ export default function AdminLogin() {
     }
   }
 
-  useEffect(() => {
-  if (isAdmin) {
-    navigate('/admin', { replace: true })
+  async function handleGoogleLogin() {
+    if (bloqueado) return
+
+    setError('')
+    setGoogleLoading(true)
+
+    try {
+      await signInWithGoogle('admin')
+    } catch {
+      setError('Não foi possível entrar com o Google.')
+      setGoogleLoading(false)
+    }
   }
-}, [isAdmin, navigate])
+
+  useEffect(() => {
+    if (verificando || !session) return
+
+    if (isAdmin) {
+      navigate('/admin', { replace: true })
+    }
+  }, [session, isAdmin, verificando, navigate])
+
+  const acessoNegado = !verificando && !!session && !isAdmin
+
+  async function handleTrocarConta() {
+    setError('')
+    setLoading(true)
+
+    try {
+      await signOut()
+      setPassword('')
+      setGoogleLoading(false)
+    } catch {
+      setError('Não foi possível encerrar a sessão.')
+    } finally {
+      setLoading(false)
+    }
+  }
 
   return (
     <main className="min-h-screen bg-[#111111] flex items-center justify-center px-6 py-12">
@@ -52,55 +99,116 @@ export default function AdminLogin() {
           </p>
         </div>
 
-        <div className="border border-[#c5a46d]/30 rounded-sm p-8 bg-[#181818]">
+        <div className="border border-[#c5a46d]/30 rounded-sm p-6 sm:p-8 bg-[#181818]">
 
-          <form onSubmit={handleSubmit} className="space-y-6">
-
-            <div>
-              <label className="block text-gray-300 text-sm mb-2">
-                E-mail
-              </label>
-
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                className="w-full bg-[#222222] border border-gray-700 text-white px-4 py-3 outline-none focus:border-[#c5a46d]"
-                placeholder="Seu e-mail"
-              />
-            </div>
-
-            <div>
-              <label className="block text-gray-300 text-sm mb-2">
-                Senha
-              </label>
-
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                className="w-full bg-[#222222] border border-gray-700 text-white px-4 py-3 outline-none focus:border-[#c5a46d]"
-                placeholder="Sua senha"
-              />
-            </div>
-
-            {error && (
+          {verificando || (session && isAdmin) ? (
+            <p className="text-gray-400 text-sm text-center py-6">
+              Verificando acesso...
+            </p>
+          ) : acessoNegado ? (
+            <div className="space-y-5 text-center">
               <p className="text-red-400 text-sm">
-                {error}
+                Esta conta não possui permissão administrativa.
               </p>
-            )}
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-[#c5a46d] text-[#111111] py-3 uppercase tracking-widest text-sm font-semibold hover:bg-[#d7ba85] transition disabled:opacity-50"
-            >
-              {loading ? 'Entrando...' : 'Entrar'}
-            </button>
+              <p className="text-gray-400 text-sm break-all">
+                {session?.user.email}
+              </p>
 
-          </form>
+              <button
+                type="button"
+                onClick={handleTrocarConta}
+                disabled={loading}
+                className="w-full border border-[#c5a46d]/50 text-[#c5a46d] py-3 text-sm hover:bg-[#c5a46d]/10 transition disabled:opacity-50"
+              >
+                {loading ? 'Saindo...' : 'Entrar com outra conta'}
+              </button>
+
+              {error && (
+                <p role="alert" className="text-red-400 text-sm">
+                  {error}
+                </p>
+              )}
+            </div>
+          ) : (
+            <>
+              <form onSubmit={handleSubmit} className="space-y-6">
+
+                <div>
+                  <label
+                    htmlFor="admin-email"
+                    className="block text-gray-300 text-sm mb-2"
+                  >
+                    E-mail
+                  </label>
+
+                  <input
+                    id="admin-email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    disabled={bloqueado}
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    className="w-full bg-[#222222] border border-gray-700 text-white px-4 py-3 outline-none focus:border-[#c5a46d]"
+                    placeholder="Seu e-mail"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="admin-password"
+                    className="block text-gray-300 text-sm mb-2"
+                  >
+                    Senha
+                  </label>
+
+                  <input
+                    id="admin-password"
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                    disabled={bloqueado}
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    className="w-full bg-[#222222] border border-gray-700 text-white px-4 py-3 outline-none focus:border-[#c5a46d]"
+                    placeholder="Sua senha"
+                  />
+                </div>
+
+                {error && (
+                  <p role="alert" className="text-red-400 text-sm">
+                    {error}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={bloqueado}
+                  className="w-full bg-[#c5a46d] text-[#111111] py-3 uppercase tracking-widest text-sm font-semibold hover:bg-[#d7ba85] transition disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {loading ? 'Entrando...' : 'Entrar'}
+                </button>
+
+              </form>
+
+              <div className="flex items-center gap-4 my-6">
+                <div className="flex-1 h-px bg-gray-700" />
+
+                <span className="text-gray-500 text-xs">
+                  ou
+                </span>
+
+                <div className="flex-1 h-px bg-gray-700" />
+              </div>
+
+              <GoogleLoginButton
+                onClick={handleGoogleLogin}
+                loading={googleLoading}
+                disabled={bloqueado}
+              />
+            </>
+          )}
         </div>
 
         <div className="text-center mt-8">
